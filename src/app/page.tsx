@@ -59,10 +59,14 @@ export default async function Home() {
     })),
     ...decisionsFromGemi.map((dec: any, idx: number) => ({
       id: `dec-${idx}`,
-      date: dec.dtFrom ? new Date(dec.dtFrom).toLocaleDateString('el-GR') : company.registrationDate,
+      date: dec.dateRegistrated
+        ? new Date(dec.dateRegistrated).toLocaleDateString('el-GR')
+        : dec.dtFrom
+        ? new Date(dec.dtFrom).toLocaleDateString('el-GR')
+        : company.registrationDate,
       gemiNo: dec.kak || company.gemiNo,
-      title: dec.descr || dec.title || "Εταιρική Καταχώριση / Απόφαση ΓΕΜΗ",
-      url: dec.url || dec.pdfUrl || "#",
+      title: dec.decisionSubject || dec.summary || dec.descr || dec.title || "Εταιρική Καταχώριση / Απόφαση ΓΕΜΗ",
+      url: dec.assemblyDecisionUrl || dec.url || dec.pdfUrl || "#",
       isExternal: true,
       badge: "Δημοσίευση"
     }))

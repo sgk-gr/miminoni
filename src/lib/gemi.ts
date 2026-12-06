@@ -87,14 +87,16 @@ export async function getGemiCompanyData(gemiNumber: string = "195248103000") {
           "api_key": apiKey,
           "Accept": "application/json"
         },
-        next: { revalidate: 3600 }
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(25000)
       }),
       fetch(`https://opendata-api.businessportal.gr/api/opendata/v1/companies/${gemiNumber}/documents`, {
         headers: {
           "api_key": apiKey,
           "Accept": "application/json"
         },
-        next: { revalidate: 3600 }
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(25000)
       })
     ]);
 
