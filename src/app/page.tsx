@@ -2,7 +2,7 @@
 import { MapPin, Phone, ShieldCheck, FileText, Wallet, Users, AlertCircle, Building2, Download, RefreshCw, Mail, ExternalLink, FileCheck } from 'lucide-react';
 import { getGemiCompanyData } from '@/lib/gemi';
 
-export const revalidate = 3600; // Server-side revalidation every 1 hour
+export const revalidate = 1800; // Server-side revalidation every 30 minutes
 
 export default async function Home() {
   const gemiData = await getGemiCompanyData("195248103000");
@@ -50,9 +50,11 @@ export default async function Home() {
     },
     ...publicationsFromGemi.map((pub: any, idx: number) => ({
       id: `pub-${idx}`,
-      date: company.registrationDate,
+      date: pub.date
+        ? new Date(pub.date).toLocaleDateString('el-GR')
+        : company.registrationDate,
       gemiNo: company.gemiNo,
-      title: pub.kad ? `Δημοσίευση ΓΕΜΗ (${pub.kad})` : "Πιστοποιητικό Ανακοίνωσης ΓΕΜΗ (BusinessPortal)",
+      title: pub.title || pub.descr || (pub.kad ? `Δημοσίευση ΓΕΜΗ (${pub.kad})` : "Πιστοποιητικό Ανακοίνωσης ΓΕΜΗ (BusinessPortal)"),
       url: pub.url,
       isExternal: true,
       badge: "Live ΓΕΜΗ"

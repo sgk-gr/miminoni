@@ -77,43 +77,72 @@ const FALLBACK_GEMI_DATA = {
   }
 };
 
+type CachedGemiSnapshot = {
+  data: any;
+  timestamp: number;
+};
+
+const globalForGemi = globalThis as typeof globalThis & {
+  __miminoniLastGoodGemi?: CachedGemiSnapshot;
+};
+
+async function fetchGemiJson(url: string, headers: HeadersInit, timeoutMs = 25000, retries = 2) {
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await fetch(url, {
+        headers,
+        next: { revalidate: 1800 },
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+      if (res.status !== 429 && res.status < 500) {
+        return null;
+      }
+    } catch {
+      if (i === retries) return null;
+    }
+    if (i < retries) {
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+  return null;
+}
+
 export async function getGemiCompanyData(gemiNumber: string = "195248103000") {
   const apiKey = process.env.GEMI_API_KEY || "1QV0mFBoWsaprgiphMaBKEANZL0tRCc5";
-  
+  const headers = {
+    "api_key": apiKey,
+    "Accept": "application/json"
+  };
+
   try {
-    const [companyRes, docsRes] = await Promise.all([
-      fetch(`https://opendata-api.businessportal.gr/api/opendata/v1/companies/${gemiNumber}`, {
-        headers: {
-          "api_key": apiKey,
-          "Accept": "application/json"
-        },
-        next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(25000)
-      }),
-      fetch(`https://opendata-api.businessportal.gr/api/opendata/v1/companies/${gemiNumber}/documents`, {
-        headers: {
-          "api_key": apiKey,
-          "Accept": "application/json"
-        },
-        next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(25000)
-      })
+    const [companyData, docsData] = await Promise.all([
+      fetchGemiJson(`https://opendata-api.businessportal.gr/api/opendata/v1/companies/${gemiNumber}`, headers),
+      fetchGemiJson(`https://opendata-api.businessportal.gr/api/opendata/v1/companies/${gemiNumber}/documents`, headers)
     ]);
 
-    if (!companyRes.ok) {
-      console.warn(`GEMI API returned status ${companyRes.status}, utilizing cached live API snapshot.`);
+    if (!companyData) {
+      if (globalForGemi.__miminoniLastGoodGemi) {
+        return globalForGemi.__miminoniLastGoodGemi.data;
+      }
+      console.warn("GEMI API unavailable, utilizing cached live API snapshot.");
       return FALLBACK_GEMI_DATA;
     }
 
-    const companyData = await companyRes.json();
-    const docsData = docsRes.ok ? await docsRes.json() : null;
-
-    return {
+    const merged = {
       ...companyData,
-      documents: docsData
+      documents: docsData || globalForGemi.__miminoniLastGoodGemi?.data?.documents || FALLBACK_GEMI_DATA.documents
     };
+
+    if (companyData && docsData) {
+      globalForGemi.__miminoniLastGoodGemi = { data: merged, timestamp: Date.now() };
+    }
+
+    return merged;
   } catch (error) {
     console.error("Failed to fetch GEMI live data, utilizing cached snapshot:", error);
-    return FALLBACK_GEMI_DATA;
+    return globalForGemi.__miminoniLastGoodGemi?.data || FALLBACK_GEMI_DATA;
   }
 }
